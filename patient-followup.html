@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>患者管理系统 · 中医门诊</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; }
+  .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .whitespace-pre-wrap { white-space: pre-wrap; }
+  @keyframes fadeInUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  .anim-fade-in { animation: fadeInUp 0.4s ease both; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useEffect, useMemo, useState } = React;
+
+// ——— SVG Icons (inline, no external dep) ———
+const Icon = ({ d, d2, size=20, stroke="currentColor", fill="none", strokeWidth=2 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={stroke} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    {Array.isArray(d) ? d.map((p,i)=><path key={i} d={p}/>) : <path d={d}/>}
+    {d2 && <path d={d2}/>}
+  </svg>
+);
+
+const icons = {
+  CalendarDays:   () => <Icon d={["M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z","M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"]}/>,
+  Clock:          () => <Icon d={["M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2z","M12 6v6l4 2"]}/>,
+  Plus:           () => <Icon d={["M12 5v14M5 12h14"]}/>,
+  Search:         () => <Icon d={["M11 17.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13z","M21 21l-4.35-4.35"]}/>,
+  UserRound:      () => <Icon d={["M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z","M20 21a8 8 0 1 0-16 0"]}/>,
+  Phone:          () => <Icon d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.15 12 19.79 19.79 0 0 1 1.08 3.42 2 2 0 0 1 3.06 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L7.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>,
+  FileText:       () => <Icon d={["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z","M14 2v6h6","M16 13H8M16 17H8M10 9H8"]}/>,
+  Pill:           () => <Icon d={["M10.5 20H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v7.5","M10 14l2.5 2.5","M22 22l-5-5","M15 22a5 5 0 1 0 0-10 5 5 0 0 0 0 10z","M9.5 9h5"]}/>,
+  CheckCircle2:   () => <Icon d={["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z","M9 12l2 2 4-4"]}/>,
+  AlertTriangle: () => <Icon d={["M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z","M12 9v4M12 17h.01"]}/>,
+  RotateCcw:      () => <Icon d={["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8","M3 3v5h5"]}/>,
+  Trash2:         () => <Icon d={["M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6","M10 11v6M14 11v6"]}/>,
+  Download:       () => <Icon d={["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4","M7 10l5 5 5-5","M12 15V3"]}/>,
+  Upload:         () => <Icon d={["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4","M17 8l-5-5-5 5","M12 3v12"]}/>,
+};
+
+// ——— Constants & helpers ———
+const STORAGE_KEY = "tcm_patient_followup_system_v1";
+
+const todayISO = () => {
+  const d = new Date();
+  d.setHours(0,0,0,0);
+  return d.toISOString().slice(0,10);
+};
+const addDays = (isoDate, days) => {
+  const d = new Date(`${isoDate}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0,10);
+};
+const diffDays = (aISO, bISO) => {
+  const a = new Date(`${aISO}T00:00:00`);
+  const b = new Date(`${bISO}T00:00:00`);
+  return Math.round((a - b) / 86400000);
+};
+const cnDate = (iso) => {
+  if (!iso) return "未设置";
+  const [y,m,d] = iso.split("-");
+  return `${y}/${m}/${d}`;
+};
+
+const initialPatients = [
+  {
+    id: crypto.randomUUID(),
+    name: "示例患者",
+    gender: "女",
+    age: "32",
+    phone: "13800000000",
+    mainComplaint: "脾虚湿盛，体重管理",
+    diagnosisDate: todayISO(),
+    prescription: "健脾祛湿、理气化痰方向，具体方药请替换为真实记录。",
+    notes: "第5天重点询问：食欲、大便、睡眠、汗出、服药反应。",
+    followupDate: addDays(todayISO(), 5),
+    status: "待回访",
+    history: []
+  }
+];
+
+function statusOf(patient) {
+  if (patient.status === "已完成") return "已完成";
+  const delta = diffDays(patient.followupDate, todayISO());
+  if (delta < 0) return "已逾期";
+  if (delta === 0) return "今日回访";
+  if (delta <= 2) return "即将到期";
+  return "待回访";
+}
+
+function statusClass(status) {
+  switch (status) {
+    case "今日回访":  return "bg-amber-100 text-amber-800 border-amber-200";
+    case "已逾期":    return "bg-red-100 text-red-800 border-red-200";
+    case "即将到期":  return "bg-blue-100 text-blue-800 border-blue-200";
+    case "已完成":    return "bg-emerald-100 text-emerald-800 border-emerald-200";
+    default:          return "bg-slate-100 text-slate-700 border-slate-200";
+  }
+}
+
+// ——— Small UI primitives ———
+function InputField({ label, value, onChange, type="text" }) {
+  return (
+    <label className="block text-sm space-y-1">
+      <span className="text-slate-600">{label}</span>
+      <input type={type} value={value} onChange={e => onChange(e.target.value)}
+        className="w-full rounded-2xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-slate-300 bg-white text-sm" />
+    </label>
+  );
+}
+function SelectField({ label, value, onChange, options }) {
+  return (
+    <label className="block text-sm space-y-1">
+      <span className="text-slate-600">{label}</span>
+      <select value={value} onChange={e => onChange(e.target.value)}
+        className="w-full rounded-2xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-slate-300 bg-white text-sm">
+        {options.map(opt => <option key={opt}>{opt}</option>)}
+      </select>
+    </label>
+  );
+}
+function TextareaField({ label, value, onChange, placeholder }) {
+  return (
+    <label className="block text-sm space-y-1">
+      <span className="text-slate-600">{label}</span>
+      <textarea value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} rows={3}
+        className="w-full rounded-2xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-slate-300 bg-white resize-none text-sm" />
+    </label>
+  );
+}
+function Btn({ children, onClick, className="", variant="primary", type="button" }) {
+  const base = "inline-flex items-center justify-center font-medium rounded-2xl px-4 py-2 text-sm transition cursor-pointer border";
+  const variants = {
+    primary: "bg-slate-900 text-white border-transparent hover:bg-slate-800",
+    ghost:   "bg-transparent text-slate-700 border-slate-200 hover:bg-slate-100",
+    danger:  "bg-transparent text-red-600 border-red-200 hover:bg-red-50",
+    green:   "bg-emerald-600 text-white border-transparent hover:bg-emerald-700",
+    light:   "bg-white/10 text-white border-transparent hover:bg-white/20",
+    "light-dark": "bg-white text-slate-900 border-transparent hover:bg-slate-100",
+  };
+  return <button type={type} onClick={onClick} className={`${base} ${variants[variant]||variants.primary} ${className}`}>{children}</button>;
+}
+function StatCard({ icon, label, value, urgent, danger }) {
+  const Ic = icons[icon];
+  return (
+    <div className={`rounded-3xl shadow-sm border bg-white p-5 ${danger?"border-red-200":urgent?"border-amber-200":"border-slate-200"}`}>
+      <div className="flex items-center justify-between">
+        <div className="text-slate-500 text-sm">{label}</div>
+        <div className="w-9 h-9 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-600"><Ic/></div>
+      </div>
+      <div className={`text-3xl font-bold mt-3 ${danger?"text-red-600":urgent?"text-amber-600":"text-slate-900"}`}>{value}</div>
+    </div>
+  );
+}
+function InfoBox({ icon, title, value }) {
+  const Ic = icons[icon];
+  return (
+    <div className="rounded-3xl bg-slate-100 p-4">
+      <div className="flex items-center gap-2 text-slate-500 text-sm"><Ic/>{title}</div>
+      <div className="font-bold mt-2 text-sm">{value}</div>
+    </div>
+  );
+}
+function Section({ title, text, icon }) {
+  const Ic = icon ? icons[icon] : null;
+  return (
+    <div className="rounded-3xl border border-slate-200 bg-white p-4">
+      <div className="flex items-center gap-2 font-bold mb-2 text-sm">{Ic && <Ic/>}{title}</div>
+      <div className="text-sm text-slate-700 whitespace-pre-wrap leading-6">{text}</div>
+    </div>
+  );
+}
+
+// ——— Modal Prompt replacement ———
+function usePromptModal() {
+  const [modal, setModal] = useState(null); // { message, defaultVal, resolve }
+  const ask = (message, defaultVal="") => new Promise(resolve => setModal({ message, defaultVal, resolve }));
+  const ModalEl = modal ? (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 space-y-4 anim-fade-in">
+        <h3 className="font-bold text-slate-900 text-base">{modal.message}</h3>
+        <textarea id="_modal_input" defaultValue={modal.defaultVal} rows={4}
+          className="w-full rounded-2xl border border-slate-200 px-3 py-2 outline-none focus:ring-2 focus:ring-slate-300 bg-white resize-none text-sm" />
+        <div className="flex gap-3 justify-end">
+          <Btn variant="ghost" onClick={() => { setModal(null); modal.resolve(null); }}>取消</Btn>
+          <Btn onClick={() => { const v = document.getElementById("_modal_input").value; setModal(null); modal.resolve(v); }}>确定</Btn>
+        </div>
+      </div>
+    </div>
+  ) : null;
+  return { ask, ModalEl };
+}
+function useConfirmModal() {
+  const [modal, setModal] = useState(null);
+  const ask = (message) => new Promise(resolve => setModal({ message, resolve }));
+  const ModalEl = modal ? (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 space-y-4 anim-fade-in">
+        <h3 className="font-bold text-slate-900 text-base">{modal.message}</h3>
+        <div className="flex gap-3 justify-end">
+          <Btn variant="ghost" onClick={() => { setModal(null); modal.resolve(false); }}>取消</Btn>
+          <Btn variant="danger" onClick={() => { setModal(null); modal.resolve(true); }}>确定删除</Btn>
+        </div>
+      </div>
+    </div>
+  ) : null;
+  return { ask, ModalEl };
+}
+
+// ——— Main App ———
+function App() {
+  const [patients, setPatients] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : initialPatients;
+    } catch { return initialPatients; }
+  });
+
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("全部");
+  const [selectedId, setSelectedId] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved)[0]?.id ?? null : initialPatients[0]?.id ?? null;
+    } catch { return initialPatients[0]?.id ?? null; }
+  });
+  const [form, setForm] = useState({
+    name:"", gender:"女", age:"", phone:"", mainComplaint:"",
+    diagnosisDate: todayISO(), prescription:"", notes:""
+  });
+  const [toast, setToast] = useState(null);
+
+  const { ask: askPrompt, ModalEl: PromptModal } = usePromptModal();
+  const { ask: askConfirm, ModalEl: ConfirmModal } = useConfirmModal();
+
+  const showToast = (msg, color="slate") => {
+    setToast({ msg, color });
+    setTimeout(() => setToast(null), 2500);
+  };
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+  }, [patients]);
+
+  const enriched = useMemo(() => patients.map(p => ({ ...p, computedStatus: statusOf(p) })), [patients]);
+
+  const stats = useMemo(() => {
+    const today    = enriched.filter(p => p.computedStatus === "今日回访").length;
+    const overdue  = enriched.filter(p => p.computedStatus === "已逾期").length;
+    const upcoming = enriched.filter(p => p.computedStatus === "即将到期").length;
+    const total    = enriched.length;
+    return { today, overdue, upcoming, total };
+  }, [enriched]);
+
+  const filteredPatients = useMemo(() => {
+    return enriched
+      .filter(p => {
+        const text = `${p.name} ${p.phone} ${p.mainComplaint} ${p.prescription}`.toLowerCase();
+        return text.includes(query.toLowerCase()) && (filter === "全部" || p.computedStatus === filter);
+      })
+      .sort((a,b) => new Date(a.followupDate) - new Date(b.followupDate));
+  }, [enriched, query, filter]);
+
+  const selected = enriched.find(p => p.id === selectedId) || filteredPatients[0] || enriched[0];
+
+  const addPatient = () => {
+    if (!form.name.trim()) { showToast("请填写患者姓名", "red"); return; }
+    const newPatient = {
+      id: crypto.randomUUID(), ...form,
+      followupDate: addDays(form.diagnosisDate, 5),
+      status: "待回访", history: []
+    };
+    setPatients(prev => [newPatient, ...prev]);
+    setSelectedId(newPatient.id);
+    setForm({ name:"", gender:"女", age:"", phone:"", mainComplaint:"",
+      diagnosisDate: todayISO(), prescription:"", notes:"" });
+    showToast("患者已保存，5天后提醒回访 ✓", "green");
+  };
+
+  const markDone = async (id) => {
+    const result = await askPrompt("请输入本次回访结果 / 患者反馈：", "症状变化、服药反应、是否需要开下一次药：");
+    if (result === null) return;
+    setPatients(prev => prev.map(p => {
+      if (p.id !== id) return p;
+      return { ...p, status:"已完成", history:[...(p.history||[]),{
+        date:todayISO(), type:"回访记录", content: result.trim()||"已完成回访。"
+      }]};
+    }));
+    showToast("回访已完成 ✓", "green");
+  };
+
+  const prescribeAgain = async (id) => {
+    const newPrescription = await askPrompt("请输入下一次方药 / 医嘱：", "");
+    if (newPrescription === null) return;
+    const date = todayISO();
+    setPatients(prev => prev.map(p => {
+      if (p.id !== id) return p;
+      return { ...p, diagnosisDate:date, followupDate:addDays(date,5),
+        prescription: newPrescription.trim()||p.prescription,
+        status:"待回访", history:[...(p.history||[]),{
+          date, type:"续方记录", content: newPrescription.trim()||"已开下一次药，5天后再次提醒回访。"
+        }]};
+    }));
+    showToast("已续方，提醒已更新 ✓", "green");
+  };
+
+  const deletePatient = async (id) => {
+    const ok = await askConfirm("确定删除该患者档案吗？此操作不可恢复。");
+    if (!ok) return;
+    setPatients(prev => prev.filter(p => p.id !== id));
+    if (selectedId === id) setSelectedId(null);
+    showToast("患者档案已删除", "red");
+  };
+
+  const exportData = () => {
+    const blob = new Blob([JSON.stringify(patients, null, 2)], { type:"application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `患者回访管理_${todayISO()}.json`; a.click();
+    URL.revokeObjectURL(url);
+    showToast("数据已导出 ✓", "green");
+  };
+
+  const importData = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (Array.isArray(data)) {
+          setPatients(data); setSelectedId(data[0]?.id ?? null);
+          showToast("数据导入成功 ✓", "green");
+        } else { showToast("格式不正确，导入失败", "red"); }
+      } catch { showToast("无法读取该 JSON 文件", "red"); }
+    };
+    reader.readAsText(file);
+    event.target.value = "";
+  };
+
+  const reminderText = useMemo(() => {
+    const targets = enriched.filter(p => ["今日回访","已逾期"].includes(p.computedStatus));
+    if (targets.length === 0) return "今天没有必须处理的回访。";
+    return targets.map(p =>
+      `【${p.computedStatus}】${p.name}｜${p.phone||"无电话"}｜主诉：${p.mainComplaint||"未记录"}｜上次诊疗：${cnDate(p.diagnosisDate)}｜建议：回访问服药反应，并判断是否开下一次药。`
+    ).join("\n");
+  }, [enriched]);
+
+  const copyReminder = async () => {
+    try {
+      await navigator.clipboard.writeText(reminderText);
+      showToast("今日回访清单已复制 ✓", "green");
+    } catch { showToast("复制失败，请手动复制", "red"); }
+  };
+
+  const filterBtns = ["全部","今日回访","已逾期","即将到期","待回访","已完成"];
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 p-4 md:p-8">
+      {PromptModal}
+      {ConfirmModal}
+      {toast && (
+        <div className={`fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-lg text-sm font-medium anim-fade-in
+          ${toast.color==="green"?"bg-emerald-600 text-white":toast.color==="red"?"bg-red-600 text-white":"bg-slate-800 text-white"}`}>
+          {toast.msg}
+        </div>
+      )}
+
+      <div className="max-w-7xl mx-auto space-y-6">
+
+        {/* Header */}
+        <div className="anim-fade-in rounded-3xl bg-gradient-to-br from-slate-900 to-slate-700 text-white p-6 md:p-8 shadow-xl">
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+            <div>
+              <p className="text-slate-300 mb-2">中医门诊 · 患者复诊回访工具</p>
+              <h1 className="text-3xl md:text-4xl font-bold tracking-tight">患者管理系统</h1>
+              <p className="mt-3 text-base text-slate-200 max-w-2xl">诊疗后自动生成第5天提醒：回访患者、追踪服药反应、判断是否开下一次药。</p>
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              <Btn onClick={copyReminder} variant="light-dark">
+                <span className="flex items-center gap-2"><span style={{display:'flex'}}>{React.createElement(icons.FileText)}</span>复制今日回访</span>
+              </Btn>
+              <Btn onClick={exportData} variant="light">
+                <span className="flex items-center gap-2"><span style={{display:'flex'}}>{React.createElement(icons.Download)}</span>导出数据</span>
+              </Btn>
+              <label className="inline-flex items-center gap-2 rounded-2xl px-4 py-2 bg-white/10 hover:bg-white/20 cursor-pointer text-sm font-medium text-white transition">
+                <span style={{display:'flex'}}>{React.createElement(icons.Upload)}</span>导入
+                <input type="file" accept="application/json" onChange={importData} className="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <StatCard icon="UserRound"    label="患者总数"  value={stats.total} />
+          <StatCard icon="Clock"        label="今日回访"  value={stats.today}   urgent={stats.today > 0} />
+          <StatCard icon="AlertTriangle" label="已逾期"   value={stats.overdue} danger={stats.overdue > 0} />
+          <StatCard icon="CalendarDays" label="2天内到期" value={stats.upcoming} />
+        </div>
+
+        {/* Main grid */}
+        <div className="grid lg:grid-cols-3 gap-6">
+
+          {/* Add patient form */}
+          <div className="rounded-3xl shadow-sm border border-slate-200 bg-white p-5 space-y-4 lg:col-span-1">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold">新增患者</h2>
+              <span className="text-slate-500" style={{display:'flex'}}>{React.createElement(icons.Plus)}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <InputField  label="姓名*"   value={form.name}   onChange={v => setForm({...form, name:v})} />
+              <SelectField label="性别"    value={form.gender} onChange={v => setForm({...form, gender:v})} options={["女","男","其他"]} />
+              <InputField  label="年龄"    value={form.age}    onChange={v => setForm({...form, age:v})} />
+              <InputField  label="电话/微信" value={form.phone}  onChange={v => setForm({...form, phone:v})} />
+            </div>
+            <InputField label="诊疗日期" type="date" value={form.diagnosisDate} onChange={v => setForm({...form, diagnosisDate:v})} />
+            <TextareaField label="主诉/辨证要点" value={form.mainComplaint} onChange={v => setForm({...form, mainComplaint:v})} placeholder="如：失眠、痰湿体质、脾虚湿盛、月经不调……" />
+            <TextareaField label="方药/治疗方案" value={form.prescription} onChange={v => setForm({...form, prescription:v})} placeholder="记录处方、颗粒剂、针灸、外治、饮食作息医嘱……" />
+            <TextareaField label="回访重点" value={form.notes} onChange={v => setForm({...form, notes:v})} placeholder="第5天要问什么？如大便、睡眠、汗出、胃口、服药反应……" />
+            <div className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-700">
+              系统将自动提醒：<b>{cnDate(addDays(form.diagnosisDate, 5))}</b>
+            </div>
+            <Btn onClick={addPatient} className="w-full h-11 text-base">保存患者并生成5天提醒</Btn>
+          </div>
+
+          {/* Right column */}
+          <div className="lg:col-span-2 space-y-6">
+
+            {/* Followup list */}
+            <div className="rounded-3xl shadow-sm border border-slate-200 bg-white p-5 space-y-4">
+              <div className="flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
+                <h2 className="text-xl font-bold">回访清单</h2>
+                <div className="flex gap-2 flex-wrap">
+                  {filterBtns.map(item => (
+                    <button key={item} onClick={() => setFilter(item)}
+                      className={`px-3 py-1.5 rounded-full text-sm border transition ${filter===item?"bg-slate-900 text-white border-slate-900":"bg-white text-slate-700 border-slate-200 hover:bg-slate-50"}`}>
+                      {item}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" style={{display:'flex'}}>{React.createElement(icons.Search)}</span>
+                <input className="w-full pl-9 pr-3 py-2 rounded-2xl border border-slate-200 outline-none focus:ring-2 focus:ring-slate-300 text-sm"
+                  placeholder="搜索姓名、电话、主诉、方药……" value={query} onChange={e => setQuery(e.target.value)} />
+              </div>
+              <div className="space-y-3 max-h-[480px] overflow-auto pr-1">
+                {filteredPatients.length === 0 ? (
+                  <div className="text-center text-slate-500 py-10">暂无符合条件的患者</div>
+                ) : filteredPatients.map(patient => (
+                  <button key={patient.id} onClick={() => setSelectedId(patient.id)}
+                    className={`w-full text-left rounded-3xl border p-4 transition ${selected?.id===patient.id?"border-slate-900 bg-slate-100":"border-slate-200 bg-white hover:bg-slate-50"}`}>
+                    <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-base font-bold">{patient.name}</span>
+                          <span className="text-sm text-slate-500">{patient.gender} · {patient.age||"年龄未填"}</span>
+                          <span className={`text-xs border px-2 py-0.5 rounded-full ${statusClass(patient.computedStatus)}`}>{patient.computedStatus}</span>
+                        </div>
+                        <p className="mt-1 text-sm text-slate-600 line-clamp-2">{patient.mainComplaint||"未记录主诉"}</p>
+                      </div>
+                      <div className="text-sm text-slate-600 md:text-right shrink-0">
+                        <div>诊疗：{cnDate(patient.diagnosisDate)}</div>
+                        <div className="font-semibold">提醒：{cnDate(patient.followupDate)}</div>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Selected patient detail */}
+            {selected && (
+              <div className="rounded-3xl shadow-sm border border-slate-200 bg-white p-5 space-y-5">
+                <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-2xl font-bold">{selected.name}</h2>
+                      <span className={`text-xs border px-2 py-0.5 rounded-full ${statusClass(selected.computedStatus)}`}>{selected.computedStatus}</span>
+                    </div>
+                    <p className="text-slate-500 mt-1 text-sm">{selected.gender} · {selected.age||"年龄未填"} · {selected.phone||"未留联系方式"}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Btn onClick={() => markDone(selected.id)} variant="green">
+                      <span className="flex items-center gap-2"><span style={{display:'flex'}}>{React.createElement(icons.CheckCircle2)}</span>完成回访</span>
+                    </Btn>
+                    <Btn onClick={() => prescribeAgain(selected.id)}>
+                      <span className="flex items-center gap-2"><span style={{display:'flex'}}>{React.createElement(icons.RotateCcw)}</span>开下一次药</span>
+                    </Btn>
+                    <Btn onClick={() => deletePatient(selected.id)} variant="danger">
+                      <span className="flex items-center gap-2"><span style={{display:'flex'}}>{React.createElement(icons.Trash2)}</span>删除</span>
+                    </Btn>
+                  </div>
+                </div>
+
+                <div className="grid md:grid-cols-3 gap-3">
+                  <InfoBox icon="CalendarDays" title="上次诊疗" value={cnDate(selected.diagnosisDate)} />
+                  <InfoBox icon="Clock"        title="第5天提醒" value={cnDate(selected.followupDate)} />
+                  <InfoBox icon="Phone"        title="联系方式"   value={selected.phone||"未记录"} />
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-4">
+                  <Section title="主诉 / 辨证要点" text={selected.mainComplaint||"未记录"} />
+                  <Section title="方药 / 治疗方案" text={selected.prescription||"未记录"} icon="Pill" />
+                </div>
+                <Section title="第5天回访重点" text={selected.notes||"未记录"} />
+
+                <div>
+                  <h3 className="font-bold mb-3">历史记录</h3>
+                  {(selected.history||[]).length === 0 ? (
+                    <div className="rounded-2xl bg-slate-100 p-4 text-slate-500 text-sm">暂无历史回访/续方记录。</div>
+                  ) : (
+                    <div className="space-y-2">
+                      {selected.history.map((h, index) => (
+                        <div key={index} className="rounded-2xl border border-slate-200 bg-white p-3">
+                          <div className="text-sm font-semibold">{cnDate(h.date)} · {h.type}</div>
+                          <div className="text-sm text-slate-600 mt-1 whitespace-pre-wrap">{h.content}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
